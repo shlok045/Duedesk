@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { AlertCircle, Bell, CalendarDays, Check, ChevronRight, Clock3, CreditCard, Home, Menu, Plus, Search, Settings, ShoppingBag, Users, Wallet } from "lucide-react";
 
 type Page = "Today" | "Orders" | "Customers" | "More";
@@ -52,7 +53,7 @@ function Dashboard({ onOrders }: { onOrders: () => void }) {
     <p className="demo-note">Preview workspace · Sample records shown for design testing</p>
   </>;
 }
-function Attention({ icon, tone, title, detail }: { icon: React.ReactNode; tone: string; title: string; detail: string }) {
+function Attention({ icon, tone, title, detail }: { icon: ReactNode; tone: string; title: string; detail: string }) {
   return <div className="attention-item"><span className={`attention-icon ${tone}`}>{icon}</span><span className="attention-copy"><strong>{title}</strong><small>{detail}</small></span><ChevronRight size={15}/></div>;
 }
 function OrderTable() {
