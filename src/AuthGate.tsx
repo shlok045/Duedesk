@@ -127,7 +127,7 @@ export default function AuthGate() {
     setSubmitting(false);
   }
 
-  if (!client) return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span className="auth-mark">D</span>DueDesk</div><h1>Connect your workspace</h1><p>Add the Supabase project URL and anon/publishable key as Cloudflare environment variables before using authentication.</p><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_ANON_KEY</code></section></main>;
+  if (!client) return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span className="auth-mark">D</span>DueDesk</div><h1>Connect your workspace</h1><p>Add the Supabase project URL and publishable key as Cloudflare build environment variables before using authentication.</p><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_PUBLISHABLE_KEY</code></section></main>;
   if (loading || (session && businessLoading)) return <main className="auth-screen"><div className="auth-loading">Loading your workspace…</div></main>;
 
   if (session && !business) {
