@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { AlertCircle, Bell, CalendarDays, Check, ChevronRight, Clock3, CreditCard, Home, Menu, Plus, Search, Settings, ShoppingBag, Users, Wallet } from "lucide-react";
+import { AlertCircle, Bell, CalendarDays, Check, ChevronRight, Clock3, CreditCard, Home, LogOut, Menu, Plus, Search, Settings, ShoppingBag, Users, Wallet } from "lucide-react";
 
 type Page = "Today" | "Orders" | "Customers" | "More";
 const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
@@ -10,7 +10,7 @@ const orders = [
   { id: "DD-022", customer: "Meera Singh", item: "Custom charm bracelet", due: "12 Dec", total: 950, paid: 300, status: "New", tone: "blue" },
 ];
 
-export default function App() {
+export function DashboardApp({ onSignOut }: { onSignOut: () => void }) {
   const [page, setPage] = useState<Page>("Today");
   const [menu, setMenu] = useState(false);
   const nav = [{ label: "Today" as Page, icon: Home }, { label: "Orders" as Page, icon: ShoppingBag }, { label: "Customers" as Page, icon: Users }, { label: "More" as Page, icon: Menu }];
@@ -19,11 +19,11 @@ export default function App() {
       <a className="brand" href="#" onClick={() => setPage("Today")}><span className="brand-mark">D</span>DueDesk</a>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="side-nav">{nav.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${page === label ? "active" : ""}`} onClick={() => { setPage(label); setMenu(false); }}><Icon size={18}/><span>{label}</span>{label === "Orders" && <span className="nav-count">8</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><span className="help-icon">?</span><div><strong>Need a hand?</strong><p>Get help using DueDesk.</p></div><ChevronRight size={16}/></div><div className="profile-switch"><span className="avatar">S</span><span><strong>Studio Sample</strong><small>My workspace</small></span><Settings size={17}/></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><span className="help-icon">?</span><div><strong>Need a hand?</strong><p>Get help using DueDesk.</p></div><ChevronRight size={16}/></div><div className="profile-switch"><span className="avatar">S</span><span><strong>Your workspace</strong><small>Private account</small></span><Settings size={17}/></div></div>
     </aside>
     {menu && <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMenu(false)}/>}
     <main className="main-area">
-      <header className="topbar"><button className="mobile-menu icon-button" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/><strong>{page}</strong></div><div className="topbar-actions"><span className="today-date"><CalendarDays size={15}/> Thursday, 10 December</span><button className="icon-button notification" aria-label="Notifications"><Bell size={18}/></button><span className="avatar">S</span></div></header>
+      <header className="topbar"><button className="mobile-menu icon-button" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/><strong>{page}</strong></div><div className="topbar-actions"><span className="today-date"><CalendarDays size={15}/> Thursday, 10 December</span><button className="icon-button notification" aria-label="Notifications"><Bell size={18}/></button><button className="icon-button" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={17}/></button></div></header>
       <div className="page-content">
         {page === "Today" ? <Dashboard onOrders={() => setPage("Orders")}/> : page === "Orders" ? <OrdersPage/> : <div className="placeholder"><span className="placeholder-icon">{page === "Customers" ? <Users/> : <Settings/>}</span><div className="eyebrow">NEXT BUILD STAGE</div><h1>{page === "Customers" ? "Customers" : "Workspace settings"}</h1><p>{page === "Customers" ? "Customer records, order history, and outstanding balances will appear here." : "Business profile, preferences, exports, and account settings will be added here."}</p></div>}
       </div>
