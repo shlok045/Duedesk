@@ -62,15 +62,11 @@ create table public.order_attachments (
  foreign key (business_id,order_id) references public.orders(business_id,id) on delete cascade
 );
 
-create index businesses_owner_id_idx on public.businesses(owner_id);
 create index customers_business_id_idx on public.customers(business_id);
 create index orders_business_delivery_idx on public.orders(business_id,delivery_date);
 create index orders_business_status_idx on public.orders(business_id,status);
-create index orders_business_customer_idx on public.orders(business_id,customer_id);
 create index payments_business_order_idx on public.payments(business_id,order_id);
 create index reminders_business_due_status_idx on public.reminders(business_id,due_at,status);
-create index reminders_business_order_idx on public.reminders(business_id,order_id);
-create index reminders_business_customer_idx on public.reminders(business_id,customer_id);
 create index attachments_business_order_idx on public.order_attachments(business_id,order_id);
 
 alter table public.profiles enable row level security;
