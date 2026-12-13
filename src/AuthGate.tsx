@@ -145,7 +145,7 @@ export default function AuthGate() {
     </section></main>;
   }
 
-  if (session && business) return <DashboardApp onSignOut={async () => { const { error: signOutError } = await client.auth.signOut(); if (signOutError) setError(signOutError.message); }} />;
+  if (session && business) return <DashboardApp client={client} businessId={business.id} businessName={business.business_name} onSignOut={async () => { const { error: signOutError } = await client.auth.signOut(); if (signOutError) setError(signOutError.message); }} />;
 
   const title = mode === "signup" ? "Create your account" : mode === "forgot" ? "Reset your password" : mode === "update" ? "Choose a new password" : "Welcome back";
   const subtitle = mode === "signup" ? "Start keeping every order in one clear place." : mode === "forgot" ? "We'll email you a secure password reset link." : mode === "update" ? "Use a strong password you haven't used elsewhere." : "Sign in to get back to your workspace.";
