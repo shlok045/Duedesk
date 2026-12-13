@@ -30,3 +30,5 @@ The frontend shell runs without Supabase credentials for now.
 Business data will be protected by Supabase Row Level Security. Every customer, order, payment, reminder, and attachment must be scoped to the authenticated business. UI filtering alone is not security.
 
 Never commit real environment values. Never expose a Supabase service-role key to browser code.
+
+<!-- Harmless deployment-trigger commit; no application code changed. -->
