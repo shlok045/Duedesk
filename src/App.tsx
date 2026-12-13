@@ -1,4 +1,14 @@
-imexport function DashboardApp({ onSignOut, client, businessId, businessName }: { onSignOut: () => void; client: SupabaseClient; businessId: string; businessName: string }) {
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Bell, CalendarDays, ChevronRight, Clock3, Home, LogOut, Menu, Plus, Search, Settings, ShoppingBag, Users, Wallet, Pencil, Trash2, X } from "lucide-react";
+
+type Page = "Today" | "Orders" | "Customers" | "More";
+type Customer = { id: string; name: string; phone: string | null; instagram_handle: string | null; notes: string | null; created_at: string };
+type CustomerDraft = { name: string; phone: string; instagram_handle: string; notes: string };
+const emptyDraft: CustomerDraft = { name: "", phone: "", instagram_handle: "", notes: "" };
+
+export function DashboardApp({ onSignOut, client, businessId, businessName }: { onSignOut: () => void; client: SupabaseClient; businessId: string; businessName: string }) {
   const [page, setPage] = useState<Page>("Today");
   const [menu, setMenu] = useState(false);
   const nav = [{ label: "Today" as Page, icon: Home }, { label: "Orders" as Page, icon: ShoppingBag }, { label: "Customers" as Page, icon: Users }, { label: "More" as Page, icon: Menu }];
