@@ -122,6 +122,118 @@ function CustomersPage({ client, businessId }: { client: SupabaseClient; busines
   </>;
 }
 
-function OrdersPage() {
-  return <><div className="page-heading"><div><div className="eyebrow">YOUR WORKLOAD</div><h1>Orders</h1><p>Every promise to a customer, in one place.</p></div></div><section className="panel orders-panel"><div className="panel-heading"><div><h2>Orders</h2><p>Order creation is the next build stage.</p></div></div><div className="empty-state"><ShoppingBag size={23}/><strong>No live orders yet.</strong><span>Once order creation is connected, your real orders will appear here.</span></div></section></>;
+type OrderRow = { id: string; order_number: string; customer_id: string; product_name: string; description: string | null; specifications: string | null; status: "new_enquiry" | "confirmed" | "in_progress" | "ready" | "delivered" | "cancelled"; delivery_date: string | null; total_amount: number | string; created_at: string };
+type OrderDraft = { customer_id: string; product_name: string; description: string; specifications: string; delivery_date: string; total_amount: string; advance_amount: string; payment_method: string };
+const emptyOrderDraft: OrderDraft = { customer_id: "", product_name: "", description: "", specifications: "", delivery_date: "", total_amount: "", advance_amount: "", payment_method: "upi" };
+const orderStatuses: OrderRow["status"][] = ["new_enquiry", "confirmed", "in_progress", "ready", "delivered", "cancelled"];
+const statusLabels: Record<OrderRow["status"], string> = { new_enquiry: "New enquiry", confirmed: "Confirmed", in_progress: "In progress", ready: "Ready", delivered: "Delivered", cancelled: "Cancelled" };
+type OrderCustomer = { id: string; name: string };
+
+function OrdersPage({ client, businessId }: { client: SupabaseClient; businessId: string }) {
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [customers, setCustomers] = useState<OrderCustomer[]>([]);
+  const [payments, setPayments] = useState<Record<string, number>>({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [draft, setDraft] = useState<OrderDraft>(emptyOrderDraft);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function loadOrders() {
+    setLoading(true); setError("");
+    const [orderResult, customerResult, paymentResult] = await Promise.all([
+      client.from("orders").select("id,order_number,customer_id,product_name,description,specifications,status,delivery_date,total_amount,created_at").eq("business_id", businessId).order("created_at", { ascending: false }),
+      client.from("customers").select("id,name").eq("business_id", businessId).order("name", { ascending: true }),
+      client.from("payments").select("order_id,amount").eq("business_id", businessId)
+    ]);
+    if (orderResult.error) setError(orderResult.error.message); else setOrders((orderResult.data ?? []) as OrderRow[]);
+    if (customerResult.error) setError(customerResult.error.message); else setCustomers((customerResult.data ?? []) as OrderCustomer[]);
+    if (paymentResult.error) setError(paymentResult.error.message);
+    else {
+      const totals: Record<string, number> = {};
+      for (const payment of paymentResult.data ?? []) totals[payment.order_id] = (totals[payment.order_id] ?? 0) + Number(payment.amount);
+      setPayments(totals);
+    }
+    setLoading(false);
+  }
+  useEffect(() => { void loadOrders(); }, [businessId]);
+  const customerNames = useMemo(() => Object.fromEntries(customers.map(c => [c.id, c.name])) as Record<string, string>, [customers]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter(order => (filter === "all" || order.status === filter) && (!q || [order.order_number, order.product_name, customerNames[order.customer_id] ?? ""].some(v => v.toLowerCase().includes(q))));
+  }, [orders, filter, search, customerNames]);
+
+  function openAdd() { setDraft({ ...emptyOrderDraft, customer_id: customers[0]?.id ?? "" }); setError(""); setNotice(""); setModalOpen(true); }
+  async function saveOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const total = Number(draft.total_amount);
+    const advance = draft.advance_amount.trim() ? Number(draft.advance_amount) : 0;
+    if (!draft.customer_id) { setError("Choose a customer first."); return; }
+    if (!draft.product_name.trim()) { setError("Product or order name is required."); return; }
+    if (!Number.isFinite(total) || total < 0) { setError("Enter a valid total amount."); return; }
+    if (!Number.isFinite(advance) || advance < 0 || advance > total) { setError("Advance must be between zero and the total amount."); return; }
+    setSaving(true); setError("");
+    const orderNumber = "DD-" + new Date().toISOString().slice(2,10).replaceAll("-","") + "-" + Math.random().toString(36).slice(2,6).toUpperCase();
+    const { data: created, error: insertError } = await client.from("orders").insert({
+      business_id: businessId, customer_id: draft.customer_id, order_number: orderNumber,
+      product_name: draft.product_name.trim(), description: draft.description.trim() || null,
+      specifications: draft.specifications.trim() || null, delivery_date: draft.delivery_date || null,
+      total_amount: total, status: "confirmed"
+    }).select("id").single();
+    if (insertError || !created) { setError(insertError?.message ?? "Could not create the order."); setSaving(false); return; }
+    if (advance > 0) {
+      const { error: paymentError } = await client.from("payments").insert({ business_id: businessId, order_id: created.id, amount: advance, payment_method: draft.payment_method, note: "Initial advance" });
+      if (paymentError) {
+        await client.from("orders").delete().eq("id", created.id).eq("business_id", businessId);
+        setError("The order could not be completed because its advance payment was not saved. Please try again. " + paymentError.message);
+        setSaving(false); return;
+      }
+    }
+    setModalOpen(false); setNotice("Order created and saved."); setSaving(false); await loadOrders();
+  }
+  async function changeStatus(order: OrderRow, status: OrderRow["status"]) {
+    setError(""); setNotice("");
+    const { error: updateError } = await client.from("orders").update({ status }).eq("id", order.id).eq("business_id", businessId);
+    if (updateError) setError(updateError.message); else { setNotice("Order status updated."); await loadOrders(); }
+  }
+  async function deleteOrder(order: OrderRow) {
+    if (!window.confirm("Delete order " + order.order_number + "? Its payment records and attachments will also be deleted.")) return;
+    const { error: deleteError } = await client.from("orders").delete().eq("id", order.id).eq("business_id", businessId);
+    if (deleteError) setError(deleteError.message); else { setNotice("Order deleted."); await loadOrders(); }
+  }
+
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">YOUR WORKLOAD</div><h1>Orders</h1><p>Every promise to a customer, in one place.</p></div><button className="primary-button" onClick={openAdd} disabled={customers.length === 0}><Plus size={17}/> Add order</button></div>
+    {customers.length === 0 && !loading && <p className="inline-error">Add a customer before creating an order.</p>}
+    <div className="toolbar order-toolbar"><div className="search-box"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search order, product or customer..." aria-label="Search orders"/></div><select className="filter-button" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter orders"><option value="all">All statuses</option>{orderStatuses.map(s => <option key={s} value={s}>{statusLabels[s]}</option>)}</select></div>
+    {error && <p className="inline-error" role="alert">{error}</p>}{notice && <p className="inline-success" role="status">{notice}</p>}
+    <section className="panel orders-panel"><div className="panel-heading"><div><h2>All orders</h2><p>{loading ? "Loading your orders…" : filtered.length + " shown · " + orders.length + " total"}</p></div></div>
+      {loading ? <div className="empty-state">Loading orders…</div> : filtered.length === 0 ? <div className="empty-state"><ShoppingBag size={24}/><strong>{search || filter !== "all" ? "No matching orders" : "No orders yet"}</strong><span>{search || filter !== "all" ? "Try a different search or status." : "Create an order and it will appear here."}</span>{orders.length === 0 && customers.length > 0 && <button className="primary-button" onClick={openAdd}><Plus size={16}/> Add first order</button>}</div> :
+      <div className="order-list">{filtered.map(order => {
+        const paid = payments[order.id] ?? 0; const total = Number(order.total_amount); const balance = Math.max(0, total - paid);
+        const statusClass = order.status === "delivered" ? "green" : order.status === "cancelled" ? "neutral" : order.status === "ready" ? "blue" : "violet";
+        return <article className="order-card" key={order.id}>
+          <div className="order-card-main"><div><span className="order-id">{order.order_number}</span><h3>{order.product_name}</h3><p>{customerNames[order.customer_id] ?? "Customer"}{order.delivery_date ? " · Due " + new Date(order.delivery_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : ""}</p></div><span className={"status-pill " + statusClass}>{statusLabels[order.status]}</span></div>
+          <div className="order-card-bottom"><div className="order-money"><span>Total <strong>₹{total.toLocaleString("en-IN")}</strong></span><span>Paid <strong>₹{paid.toLocaleString("en-IN")}</strong></span><span>Due <strong className={balance > 0 ? "money-due" : ""}>₹{balance.toLocaleString("en-IN")}</strong></span></div><div className="order-controls"><label className="status-control">Status<select value={order.status} onChange={e => void changeStatus(order, e.target.value as OrderRow["status"])}>{orderStatuses.map(s => <option key={s} value={s}>{statusLabels[s]}</option>)}</select></label><button className="icon-button danger-action" onClick={() => void deleteOrder(order)} aria-label={"Delete " + order.order_number} title="Delete order"><Trash2 size={15}/></button></div></div>
+          {order.description && <p className="order-description">{order.description}</p>}
+        </article>;
+      })}</div>}
+    </section>
+    {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setModalOpen(false); }}><section className="customer-modal order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title"><div className="modal-heading"><div><div className="eyebrow">NEW WORK</div><h2 id="order-modal-title">Create order</h2></div><button className="icon-button" onClick={() => setModalOpen(false)} aria-label="Close"><X size={18}/></button></div>
+      <form className="customer-form" onSubmit={saveOrder}>
+        <label>Customer *<select required value={draft.customer_id} onChange={e => setDraft({ ...draft, customer_id: e.target.value })}><option value="">Choose customer</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Product / order name *<input autoFocus required maxLength={180} value={draft.product_name} onChange={e => setDraft({ ...draft, product_name: e.target.value })} placeholder="e.g. Custom crochet bouquet"/></label>
+        <label>Order description <span className="optional-label">Optional</span><textarea rows={2} maxLength={2000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="What has the customer ordered?"/></label>
+        <label>Specifications <span className="optional-label">Optional</span><textarea rows={2} maxLength={3000} value={draft.specifications} onChange={e => setDraft({ ...draft, specifications: e.target.value })} placeholder="Colour, size, design, custom details…"/></label>
+        <div className="order-form-grid"><label>Total amount (₹) *<input required type="number" min="0" step="0.01" value={draft.total_amount} onChange={e => setDraft({ ...draft, total_amount: e.target.value })} placeholder="0.00"/></label><label>Advance received (₹)<input type="number" min="0" step="0.01" value={draft.advance_amount} onChange={e => setDraft({ ...draft, advance_amount: e.target.value })} placeholder="0.00"/></label></div>
+        {Number(draft.advance_amount) > 0 && <label>Advance payment method<select value={draft.payment_method} onChange={e => setDraft({ ...draft, payment_method: e.target.value })}><option value="upi">UPI</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>}
+        <label>Delivery date <span className="optional-label">Optional</span><input type="date" value={draft.delivery_date} onChange={e => setDraft({ ...draft, delivery_date: e.target.value })}/></label>
+        <p className="order-form-note">The order starts as Confirmed. Any advance entered here is saved as a payment record, so the remaining amount is calculated automatically.</p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <div className="modal-actions"><button type="button" className="filter-button" onClick={() => setModalOpen(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Create order"}</button></div>
+      </form></section></div>}
+  </>;
 }
