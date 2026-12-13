@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Bell, CalendarDays, ChevronRight, Clock3, Home, LogOut, Menu, Plus, Search, Settings, ShoppingBag, Users, Wallet, Pencil, Trash2, X } from "lucide-react";
 
@@ -7,7 +7,6 @@ type Page = "Today" | "Orders" | "Customers" | "More";
 type Customer = { id: string; name: string; phone: string | null; instagram_handle: string | null; notes: string | null; created_at: string };
 type CustomerDraft = { name: string; phone: string; instagram_handle: string; notes: string };
 const emptyDraft: CustomerDraft = { name: "", phone: "", instagram_handle: "", notes: "" };
-const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 port { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
